@@ -1,0 +1,1 @@
+del pinyin_simp.dict.yaml

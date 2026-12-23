@@ -1,0 +1,1 @@
+vim pinyin_simp.dict.yaml
