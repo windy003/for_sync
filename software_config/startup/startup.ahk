@@ -204,33 +204,68 @@ $^w:: {
     }
 }
 
+; 获取当前焦点控件的窗口类名（Win11 新版资源管理器的地址栏是 XAML 控件，
+; 焦点落在 InputSiteWindowClass 上，不是旧版的 Edit 控件）
+GetFocusedClass() {
+    fg := WinGetID("A")
+    tid := DllCall("GetWindowThreadProcessId", "ptr", fg, "ptr", 0, "uint")
+    gti := Buffer(8 + 6 * A_PtrSize + 16, 0)
+    NumPut("uint", gti.Size, gti, 0)
+    if !DllCall("GetGUIThreadInfo", "uint", tid, "ptr", gti, "int")
+        return ""
+    hwndFocus := NumGet(gti, 8 + A_PtrSize, "ptr")
+    if !hwndFocus
+        return ""
+    buf := Buffer(256, 0)
+    DllCall("GetClassNameW", "ptr", hwndFocus, "ptr", buf, "int", 256)
+    return StrGet(buf, "UTF-16")
+}
+
 ; Alt+Enter: 地址栏选中状态下，在新标签页打开当前路径
-; 仅当地址栏（Edit控件）获得焦点时才拦截，否则透传给系统显示文件属性
+; 仅当地址栏获得焦点时才拦截，否则透传给系统显示文件属性
 $!Enter:: {
-    try {
-        focusedClass := ControlGetClassNN(ControlGetFocus("A"))
-    } catch {
-        focusedClass := ""
-    }
-    if (focusedClass != "Edit") {
+    ; 等 Alt 抬起，否则后续 Send 的 ^a / ^t 会与仍按住的 Alt 组合成 Alt+Ctrl+...
+    KeyWait("Alt")
+
+    focusedClass := GetFocusedClass()
+    ; 新版资源管理器地址栏：XAML InputSite 窗口；旧版：Edit 控件
+    isAddressBarHost := (focusedClass = "InputSiteWindowClass")
+        || InStr(focusedClass, "InputSite")
+        || InStr(focusedClass, "DesktopChildSiteBridge")
+        || (focusedClass ~= "i)^Edit")
+
+    if !isAddressBarHost {
         Suspend(true)
         Send("!{Enter}")
         Suspend(false)
         return
     }
 
-    clipSaved := A_Clipboard
+    clipSaved := ClipboardAll()
     A_Clipboard := ""
 
     Send("^a")
     Sleep(50)
     Send("^c")
 
+    ; 地址栏、搜索框、重命名框都可能是这个输入宿主窗口，
+    ; 用复制出的内容是否为真实存在的路径来区分
     if !ClipWait(1) {
         A_Clipboard := clipSaved
+        Suspend(true)
+        Send("!{Enter}")
+        Suspend(false)
         return
     }
-    path := A_Clipboard
+    path := Trim(A_Clipboard, " `t`r`n")
+
+    if !(DirExist(path) || FileExist(path)) {
+        A_Clipboard := clipSaved
+        Suspend(true)
+        Send("!{Enter}")
+        Suspend(false)
+        return
+    }
 
     Send("{Escape}")
     Sleep(100)
@@ -238,7 +273,7 @@ $!Enter:: {
     Send("^t")
     Sleep(300)
 
-    Send("!d")
+    Send("^l")
     Sleep(150)
     A_Clipboard := path
     Send("^v")
