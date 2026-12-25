@@ -30,8 +30,7 @@ if !A_IsAdmin {
 
 ; Ctrl+PgUp: 切换到左边的标签
 ^PgUp:: {
-    activeHwnd := WinGetID("A")
-    activeClass := WinGetClass("ahk_id " activeHwnd)
+    activeClass := WinGetClass("A")
     if (activeClass = "CabinetWClass") {
         Send("^+{Tab}")
     } else {
@@ -41,8 +40,7 @@ if !A_IsAdmin {
 
 ; Ctrl+PgDn: 切换到右边的标签
 ^PgDn:: {
-    activeHwnd := WinGetID("A")
-    activeClass := WinGetClass("ahk_id " activeHwnd)
+    activeClass := WinGetClass("A")
     if (activeClass = "CabinetWClass") {
         Send("^{Tab}")
     } else {
